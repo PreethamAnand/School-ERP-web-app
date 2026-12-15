@@ -14,6 +14,7 @@ use App\Services\CorrectionDecisionService;
 use App\Services\CorrectionRequestService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -278,7 +279,7 @@ class DatabaseSeeder extends Seeder
 
     /**
      * @param  list<Student>  $students
-     * @param  \Illuminate\Support\Collection<int, Carbon>  $dates
+     * @param  Collection<int, Carbon>  $dates
      * @param  array<int, array<int, AttendanceStatus>>  $overrides
      * @return array<int, array<int, AttendanceEntry>>
      */
