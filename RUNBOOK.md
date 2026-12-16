@@ -1,76 +1,69 @@
 # Execution Runbook — School Attendance ERP
 
-Complete commands to set up, run, seed, test, and troubleshoot the project.
+All commands below assume your terminal is in the **project root folder** (the directory containing `artisan`, `composer.json`, `package.json`, and `docker-compose.yml`).
 
----
+If you cloned the repository, enter the folder first:
 
-## 1. Quick Start on This Windows Machine (Already Configured)
-
-Open **PowerShell** and move into the project directory:
-
-```powershell
-cd C:\Users\preet\Downloads\new_project
-```
-
-If `php` is not recognized in your current PowerShell session, either open a new terminal or add PHP 8.4 for this session:
-
-```powershell
-$env:PATH = "C:\Users\preet\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.4_Microsoft.Winget.Source_8wekyb3d8bbwe;$env:PATH"
-```
-
-### Start MySQL 8 (if not already running on port 3306)
-
-Run this in a separate PowerShell window and keep it open:
-
-```powershell
-& "C:\Users\preet\tools\mysql-8.0.46-winx64\bin\mysqld.exe" `
-  --basedir="C:\Users\preet\tools\mysql-8.0.46-winx64" `
-  --datadir="C:\Users\preet\tools\mysql8-data" `
-  --port=3306 --bind-address=127.0.0.1 --console
-```
-
-### Start the Laravel Application
-
-In your main PowerShell window:
-
-```powershell
-cd C:\Users\preet\Downloads\new_project
-php artisan serve
-```
-
-Open **http://127.0.0.1:8000** in your browser.
-
-*(Optional) If you want Vite live-reload while editing Blade/CSS/JS, run `npm run dev` in a third terminal alongside `php artisan serve`.*
-
----
-
-## 2. Fresh Setup on Any Machine (Docker Compose + Local PHP)
-
-### Prerequisites
-- PHP 8.3+ (`pdo_mysql`, `mbstring`, `openssl`, `curl`, `intl`, `zip`, `fileinfo`)
-- Composer 2
-- Node.js 20+ and npm
-- Docker (or local MySQL 8.0+)
-
-### Step 1: Clone & Enter Directory
 ```sh
 git clone https://github.com/PreethamAnand/School-ERP-web-app.git
 cd School-ERP-web-app
 ```
 
-### Step 2: Start MySQL 8 via Docker Compose
+---
+
+## 1. Prerequisites
+
+- **PHP 8.3+** with extensions: `pdo_mysql`, `mbstring`, `openssl`, `curl`, `intl`, `zip`, `fileinfo`
+- **Composer 2**
+- **Node.js 20+** and **npm**
+- **MySQL 8.0+** (via **Docker** using `docker-compose.yml`, or a local MySQL 8 installation)
+
+Verify tools from the project root:
+
+```sh
+php -v
+composer -V
+node -v
+npm -v
+```
+
+---
+
+## 2. Start MySQL 8
+
+Choose **either** Docker Compose (recommended) **or** a local MySQL 8 server.
+
+### Option A: Docker Compose (from project root)
+
 ```sh
 docker compose up -d
 ```
+
 This starts `mysql:8.0` on `127.0.0.1:3306` and runs `docker/mysql/init.sql` to create both `attendance_erp` and `attendance_erp_test`.
 
-*(If using a local MySQL 8 server instead of Docker, create the databases manually:)*
-```sql
-CREATE DATABASE IF NOT EXISTS attendance_erp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS attendance_erp_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+Wait until the container reports healthy:
+
+```sh
+docker compose ps
 ```
 
-### Step 3: Install Dependencies & Configure Environment
+### Option B: Local MySQL 8 Server
+
+Ensure MySQL 8 is running on `127.0.0.1:3306`, then create both databases:
+
+```sh
+mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS attendance_erp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS attendance_erp_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+*(If your local MySQL `root` user requires a password, add `-p` to the command above and set `DB_PASSWORD` in `.env` and `phpunit.xml` accordingly.)*
+
+---
+
+## 3. Install Dependencies & Configure Environment
+
+Run from the project root:
+
+**macOS / Linux / Git Bash:**
 ```sh
 composer install
 cp .env.example .env
@@ -79,7 +72,16 @@ npm install
 npm run build
 ```
 
-Verify `.env` database settings match your MySQL instance:
+**Windows PowerShell:**
+```powershell
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+npm install
+npm run build
+```
+
+Confirm `.env` matches your MySQL connection:
 ```env
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -89,78 +91,87 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-### Step 4: Migrate & Seed Database
+---
+
+## 4. Migrate, Seed & Run the Application
+
+Run from the project root:
+
 ```sh
 php artisan migrate:fresh --seed
-```
-
-### Step 5: Start Server
-```sh
 php artisan serve
 ```
-Visit **http://127.0.0.1:8000** (redirects to `/login`).
+
+Open **http://127.0.0.1:8000** in your browser (redirects to `/login`).
+
+*(Optional)* If editing Blade views or Tailwind CSS locally, run Vite in a second terminal from the project root:
+
+```sh
+npm run dev
+```
 
 ---
 
-## 3. Running Tests (MySQL 8)
+## 5. Run the Pest Test Suite (MySQL 8)
 
-All tests use the `attendance_erp_test` MySQL database (enforced in `phpunit.xml` with `force="true"`).
+`phpunit.xml` forces all tests to run against MySQL (`attendance_erp_test`), not SQLite.
 
-```powershell
-# Run the full Pest test suite
+Run from the project root:
+
+```sh
+# Full test suite
 php artisan test
 
-# Run Pest directly
-./vendor/bin/pest
+# Or call Pest directly
+php vendor/bin/pest
+```
 
-# Run a specific test file
+Run individual test files or the true two-process concurrency test:
+
+```sh
 php artisan test tests/Feature/AuthorizationAndScopingTest.php
 php artisan test tests/Feature/CorrectionRequestWorkflowTest.php
 php artisan test tests/Feature/DecisionIntegrityTest.php
 php artisan test tests/Feature/ConcurrencyDecisionTest.php
 
-# Run only the true two-process concurrency test
+# Filter specifically to the multi-process concurrency test
 php artisan test --filter="simultaneous approve and reject"
 ```
 
 ---
 
-## 4. Common Maintenance & Verification Commands
+## 6. Useful Maintenance & Teardown Commands
 
-```powershell
-# Rebuild Tailwind CSS and JS production bundle
+Run from the project root:
+
+```sh
+# Rebuild production Tailwind CSS & JS assets
 npm run build
 
-# Watch frontend files during development
-npm run dev
-
-# Reset database and re-seed sample schools/users/attendance/requests
+# Reset database and re-seed demo schools, students, attendance & requests
 php artisan migrate:fresh --seed
 
-# Format PHP files with Laravel Pint
-./vendor/bin/pint --format agent
+# Format/check PHP code style with Laravel Pint
+php vendor/bin/pint --format agent
 
-# Inspect registered routes
+# List all routes
 php artisan route:list
 
-# Clear compiled caches if config/routes/views change
+# Clear cached config, routes, and compiled views
 php artisan optimize:clear
+
+# Stop Docker MySQL container (keeps database volume)
+docker compose down
+
+# Stop Docker MySQL container and remove database volume
+docker compose down -v
 ```
-
-### Stopping Portable MySQL 8 (Windows)
-Press `Ctrl + C` in the `mysqld.exe` PowerShell window, or shut it down cleanly with:
-
-```powershell
-& "C:\Users\preet\tools\mysql-8.0.46-winx64\bin\mysqladmin.exe" -h 127.0.0.1 -P 3306 -u root shutdown
-```
-
-*(For Docker setups: `docker compose down` — add `-v` only if you want to wipe the database volume.)*
 
 ---
 
-## 5. Sample Login Credentials
+## 7. Sample Login Accounts
 
-All accounts use the password: **`password`**
+All seeded accounts share the password: **`password`**
 
 | School | Role | Name | Email | Assigned Classes / Scope |
 |---|---|---|---|---|
@@ -171,4 +182,4 @@ All accounts use the password: **`password`**
 | Riverdale High | Teacher | Sofia Morales | `teacher1.riverdale@school.test` | Grade 8 - Cedar |
 | Riverdale High | Teacher | David Kim | `teacher2.riverdale@school.test` | Grade 8 - Pine |
 
-The `/login` page also provides one-click **Fill** buttons for every sample account.
+The `/login` page also lists these accounts with one-click **Fill** buttons.
